@@ -1,3 +1,5 @@
+# MEAN CRUD App - Dockerized Full-Stack Deployment
+
 MEAN CRUD app (MongoDB, Express, Angular 15, Node.js) with Docker, Nginx reverse proxy, and CI/CD workflow for containerized deployment.
 
 ## Architecture
@@ -5,6 +7,9 @@ MEAN CRUD app (MongoDB, Express, Angular 15, Node.js) with Docker, Nginx reverse
 - Angular static build served by Nginx on port 80
 - Nginx proxies `/api` to the Node/Express backend
 - MongoDB runs as a container via Docker Compose
+- Health checks on all services for zero-downtime updates
+- Graceful shutdown handling prevents data loss during restarts
+- MongoDB persistence via named Docker volume
 
 ## Local development (non-containerized)
 
@@ -46,6 +51,22 @@ docker compose up -d
 
 App will be available at `http://localhost/`.
 
+### Database persistence
+
+MongoDB data is stored in the `mongo_data` named volume, which persists across container restarts. To preserve data during upgrades, **never use `docker compose down`** (this removes volumes). Instead:
+
+```bash
+docker compose stop
+docker compose up -d
+```
+
+Or upgrade safely without stopping:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
 ## Cloud VM setup (Ubuntu on AWS)
 
 1. Create an Ubuntu VM (t2.micro or similar) and open inbound port 80.
@@ -58,15 +79,15 @@ sudo install -m 0755 -d /etc/apt/keyrings
 curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
 sudo chmod a+r /etc/apt/keyrings/docker.gpg
 echo \
-	"deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu \
-	$(. /etc/os-release && echo $VERSION_CODENAME) stable" | \
-	sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu \
+  $(. /etc/os-release && echo $VERSION_CODENAME) stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 sudo apt-get update
 sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 sudo usermod -aG docker $USER
 ```
 
-3. Create an app directory and copy compose files:
+3. Create an app directory and copy files:
 
 ```bash
 sudo mkdir -p /opt/mean-app
@@ -76,12 +97,46 @@ sudo chown $USER:$USER /opt/mean-app
 Copy these files into `/opt/mean-app` on the VM:
 
 - [docker-compose.yml](docker-compose.yml)
+- [deploy.sh](deploy.sh)
 - `.env`
 
-4. Run the stack:
+4. Make deploy script executable:
+
+```bash
+chmod +x /opt/mean-app/deploy.sh
+```
+
+5. Run the stack:
 
 ```bash
 cd /opt/mean-app
+bash deploy.sh
+```
+
+## Zero-downtime deployments
+
+The application uses:
+
+- **Health checks** on all services (MongoDB, backend, frontend) to ensure containers are fully ready before accepting traffic
+- **Graceful shutdown** (30-second `stop_grace_period`) to allow in-flight requests to complete
+- **Service dependencies** configured to only start containers when their dependencies are healthy
+
+The [deploy.sh](deploy.sh) script:
+
+1. Pulls latest images
+2. Updates containers with `docker compose up -d` (no downtime)
+3. Waits for services to pass health checks before declaring success
+
+To manually deploy safely:
+
+```bash
+cd /opt/mean-app
+bash deploy.sh
+```
+
+**DO NOT** use `docker compose down` (removes volumes and causes data loss). Always use:
+
+```bash
 docker compose pull
 docker compose up -d
 ```
@@ -98,7 +153,11 @@ Workflow file: [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml)
 - `VM_USER`
 - `VM_SSH_KEY`
 
-On each push to `main`, the workflow builds and pushes updated images and then SSHes into the VM to pull and restart containers.
+On each push to `main`, the workflow:
+
+1. Builds and pushes updated images to Docker Hub
+2. SSHes into the VM and runs `deploy.sh` for zero-downtime updates
+3. Automatically cleans up dangling images
 
 ## Nginx reverse proxy
 
