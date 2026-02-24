@@ -159,6 +159,38 @@ On each push to `main`, the workflow:
 2. SSHes into the VM and runs `deploy.sh` for zero-downtime updates
 3. Automatically cleans up dangling images
 
+## Screenshots
+
+### CI/CD and Docker Image Build
+
+- Docker Hub repositories/tags after push
+  - Link for Docker Hub repositories: [https://hub.docker.com/u/ghbackend](https://hub.docker.com/u/ghbackend)
+
+  ![Docker Hub screenshot](screenshots/dockerhub.png)
+
+- GitHub Actions build/push logs
+  - [Link to workflow run logs](https://github.com/jayantkageriofficial/crud-docker-task-mean-app/actions/runs/22343139081)
+  - [CI/CD File](.github/workflows/ci-cd.yml)
+
+  ![CI/CD logs screenshot](screenshots/ci_cd.png)
+
+### Application deployment and working UI
+
+- Deployment Link: [http://188.166.214.195/](http://188.166.214.195/)
+
+- Deployed app homepage (Angular UI)
+  ![Deployed app screenshot](screenshots/deployment_screenshot.png)
+
+### Nginx setup and infrastructure details
+
+- Nginx reverse proxy config
+
+nginx.conf: [frontend/nginx.conf](frontend/nginx.conf)
+
+- VM/container status
+
+![VM status screenshot](screenshots/vm_screenshot.png)
+
 ## Nginx reverse proxy
 
 Nginx runs inside the frontend container and serves the Angular build. It proxies API requests under `/api` to the backend container. The reverse proxy configuration is in [frontend/nginx.conf](frontend/nginx.conf).
